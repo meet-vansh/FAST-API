@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, Path as FastAPIPath, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, computed_field
-from typing import Annotated, Literal
+from typing import Annotated, Literal,Optional
 import json
 
 app = FastAPI()
@@ -58,16 +58,6 @@ def load_data():
 def save_data(data):
     with open("patients.json", "w") as f:
         json.dump(data, f, indent=4)
-
-
-@app.get("/")
-def hell():
-    return {"message": "wel-come"}
-
-
-@app.get("/about")
-def ab():
-    return {"message": "about "}
 
 
 @app.get("/view")
@@ -148,3 +138,54 @@ def create_patient(patient: Patient):
         content={"message": "Patient created successfully"},
         status_code=201
     )
+
+class patient_update(BaseModel):
+    name: Annotated[Optional[str], Field(default=None)]
+    city: Annotated[Optional[str], Field(default=None)]
+    age: Annotated[Optional[int], Field(default=None, gt=0)]
+    gender: Annotated[Optional[Literal['male', 'female']], Field(default=None)]
+    height: Annotated[Optional[float], Field(default=None, gt=0)]
+    weight: Annotated[Optional[float], Field(default=None, gt=0)]
+
+@app.put('/edit/{patient_id}')
+def patient_update(patient_id:str , patient_update:patient_update):
+    data=load_data()
+
+    if patient_id not in data:
+        raise HTTPException(400,'Patient ID not existss')
+
+    existing_patient=data[patient_id]
+
+    updated_patient_info =patient_update.model_dump(exclude_unset=True)
+
+    for key,value in updated_patient_info.values():
+        existing_patient[key]=value
+
+
+    existing_patient['id']=patient_id
+    patien_pydantic_obj=Patient(**existing_patient)
+    
+    existing_patient=patien_pydantic_obj.model_dump(exclude='id')
+
+
+    data[patient_id]=existing_patient
+
+    save_data(data)
+
+    return JSONResponse({'message':'patient updated'})
+
+
+@app.delete('/delete/{patient_id}')
+def delete_patient(patient_id:str):
+
+    data=load_data()
+
+    if patient_id not in data:
+        raise HTTPException(404,'Patient not exists')
+
+    del data[patient_id]
+
+    save_data(data)
+
+    return JSONResponse(status_code=200,content={'message':'patient deleted'})
+    
